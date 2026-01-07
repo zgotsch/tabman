@@ -47,5 +47,6 @@ SwiftBar can run a small script that shows daemon status in the menu bar.
 1. Install SwiftBar: https://swiftbar.app/
 2. Copy the plugin script into SwiftBar’s plugins folder:
    - `cp scripts/swiftbar/tabman.5s.sh ~/Library/Application\\ Support/SwiftBar/Plugins/`
+   - or `ln -s scripts/swiftbar/tabman.5s.sh ~/swiftbar_plugins/tabman.5s.sh` (if you use `~/swiftbar_plugins`)
 
 The plugin refreshes every 5 seconds. Rename the file to change the interval.
