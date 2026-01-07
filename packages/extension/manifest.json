@@ -1,0 +1,11 @@
+{
+  "name": "TabMan",
+  "version": "0.0.1",
+  "manifest_version": 3,
+  "permissions": ["tabs", "tabGroups", "storage", "scripting", "nativeMessaging"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

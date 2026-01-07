@@ -1,0 +1,11 @@
+{
+  "name": "@tabman/daemon",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tabman/shared": "workspace:*",
+    "@anthropic-ai/sdk": "latest",
+    "zod": "^4.0.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "tabman",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "daemon": "bun packages/daemon/src/index.ts",
+    "host": "bun packages/host/src/index.ts",
+    "cli": "bun packages/cli/src/index.ts",
+    "test": "bun test"
+  }
+}
