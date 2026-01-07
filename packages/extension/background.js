@@ -200,59 +200,28 @@ function normalizeError(error) {
 
 async function dispatch(method, params) {
   switch (method) {
-    case "tabs.list":
-      return listTabs(params);
     case "tabs.get":
       return getTab(params);
     case "tabs.query":
       return queryTabs(params);
-    case "windows.list":
-      return listWindows();
-    case "groups.list":
-      return listGroups(params);
-    case "tabs.activate":
-      return activateTab(params);
-    case "tabs.open":
-      return openTab(params);
     case "tabs.create":
       return createTab(params);
-    case "tabs.close":
-      return closeTabs(params);
     case "tabs.remove":
       return removeTabs(params);
     case "tabs.move":
       return moveTabs(params);
     case "tabs.update":
       return updateTab(params);
-    case "tabs.pin":
-      return pinTabs(params);
-    case "tabs.group":
-      return groupTabs(params);
     case "tabs.ungroup":
       return ungroupTabs(params);
-    case "tabs.group.ensure":
-      return ensureGroup(params);
-    case "tabs.group.move":
-      return moveGroup(params);
-    case "groups.update":
-      return updateGroup(params);
-    case "groups.delete":
-      return deleteGroup(params);
+    case "tabs.group":
+      return groupTabs(params);
     default:
       throw {
         code: ERROR_CODES.INVALID_PARAMS,
         message: `Unknown method: ${method}`
       };
   }
-}
-
-async function listTabs(params) {
-  const query = {};
-  if (params?.windowId !== undefined) {
-    query.windowId = params.windowId;
-  }
-  const tabs = await chrome.tabs.query(query);
-  return tabs.map(snapshotTab);
 }
 
 async function queryTabs(params) {
@@ -268,69 +237,12 @@ async function getTab(params) {
   return tab;
 }
 
-async function listWindows() {
-  const windows = await chrome.windows.getAll();
-  return windows.map((win) => ({
-    windowId: win.id,
-    focused: Boolean(win.focused),
-    state: win.state,
-    type: win.type
-  }));
-}
-
-async function listGroups(params) {
-  const query = {};
-  if (params?.windowId !== undefined) {
-    query.windowId = params.windowId;
-  }
-  const groups = await chrome.tabGroups.query(query);
-  return groups.map((group) => ({
-    groupId: group.id,
-    windowId: group.windowId,
-    title: group.title,
-    color: group.color,
-    collapsed: group.collapsed
-  }));
-}
-
-async function activateTab(params) {
-  if (!params?.tabId) {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabId required" };
-  }
-  const tab = await chrome.tabs.get(params.tabId);
-  await chrome.tabs.update(params.tabId, { active: true });
-  if (tab.windowId !== undefined) {
-    await chrome.windows.update(tab.windowId, { focused: true });
-  }
-  return { ok: true };
-}
-
-async function openTab(params) {
-  if (!params?.url) {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "url required" };
-  }
-  const tab = await chrome.tabs.create({
-    url: params.url,
-    windowId: params.windowId,
-    active: params.active !== false
-  });
-  return snapshotTab(tab);
-}
-
 async function createTab(params) {
   if (!params?.createProperties) {
     throw { code: ERROR_CODES.INVALID_PARAMS, message: "createProperties required" };
   }
   const tab = await chrome.tabs.create(params.createProperties);
   return tab;
-}
-
-async function closeTabs(params) {
-  if (!params?.tabIds || params.tabIds.length === 0) {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
-  }
-  await chrome.tabs.remove(params.tabIds);
-  return { ok: true };
 }
 
 async function removeTabs(params) {
@@ -343,18 +255,14 @@ async function removeTabs(params) {
 }
 
 async function moveTabs(params) {
-  if (!params?.tabIds || params.tabIds.length === 0) {
+  if (!params?.tabIds) {
     throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
   }
-  const moveParams =
-    params.moveProperties ?? {
-      index: params.index ?? -1
-    };
-  if (params.windowId !== undefined) {
-    moveParams.windowId = params.windowId;
+  if (!params?.moveProperties) {
+    throw { code: ERROR_CODES.INVALID_PARAMS, message: "moveProperties required" };
   }
-  const moved = await chrome.tabs.move(params.tabIds, moveParams);
-  return Array.isArray(moved) ? moved.map(snapshotTab) : snapshotTab(moved);
+  const moved = await chrome.tabs.move(params.tabIds, params.moveProperties);
+  return moved;
 }
 
 async function updateTab(params) {
@@ -366,18 +274,6 @@ async function updateTab(params) {
   }
   const tab = await chrome.tabs.update(params.tabId, params.updateProperties);
   return tab;
-}
-
-async function pinTabs(params) {
-  if (!params?.tabIds || params.tabIds.length === 0) {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
-  }
-  const results = [];
-  for (const tabId of params.tabIds) {
-    const tab = await chrome.tabs.update(tabId, { pinned: Boolean(params.pinned) });
-    results.push(snapshotTab(tab));
-  }
-  return results;
 }
 
 async function ungroupTabs(params) {
@@ -399,109 +295,4 @@ async function groupTabs(params) {
     createProperties: params.createProperties
   });
   return { groupId };
-}
-
-async function ensureGroup(params) {
-  if (!params?.tabIds || params.tabIds.length === 0) {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
-  }
-  if (!params?.title) {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "title required" };
-  }
-
-  let windowId = params.windowId;
-  if (windowId === undefined) {
-    const tab = await chrome.tabs.get(params.tabIds[0]);
-    windowId = tab.windowId;
-  }
-
-  const groups = await chrome.tabGroups.query({ windowId });
-  const existing = groups.find((group) => group.title === params.title);
-  let groupId;
-
-  if (existing) {
-    groupId = existing.id;
-    await chrome.tabs.group({ tabIds: params.tabIds, groupId });
-  } else {
-    groupId = await chrome.tabs.group({
-      tabIds: params.tabIds,
-      createProperties: windowId !== undefined ? { windowId } : undefined
-    });
-  }
-
-  await chrome.tabGroups.update(groupId, {
-    title: params.title,
-    color: params.color
-  });
-
-  return { groupId };
-}
-
-async function moveGroup(params) {
-  if (!params?.tabIds || params.tabIds.length === 0) {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
-  }
-  if (typeof params.groupId !== "number") {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "groupId required" };
-  }
-
-  if (params.groupId === -1) {
-    await chrome.tabs.ungroup(params.tabIds);
-    return { ok: true };
-  }
-
-  const groupId = await chrome.tabs.group({
-    tabIds: params.tabIds,
-    groupId: params.groupId
-  });
-
-  return { groupId };
-}
-
-async function updateGroup(params) {
-  if (typeof params?.groupId !== "number") {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "groupId required" };
-  }
-  const updated = await chrome.tabGroups.update(params.groupId, {
-    title: params.title,
-    color: params.color,
-    collapsed: params.collapsed
-  });
-  return {
-    groupId: updated.id,
-    windowId: updated.windowId,
-    title: updated.title,
-    color: updated.color,
-    collapsed: updated.collapsed
-  };
-}
-
-async function deleteGroup(params) {
-  if (typeof params?.groupId !== "number") {
-    throw { code: ERROR_CODES.INVALID_PARAMS, message: "groupId required" };
-  }
-  const tabs = await chrome.tabs.query({ groupId: params.groupId });
-  if (tabs.length > 0) {
-    const tabIds = tabs.map((tab) => tab.id).filter((id) => id !== undefined);
-    if (tabIds.length > 0) {
-      await chrome.tabs.ungroup(tabIds);
-    }
-  }
-  return { ok: true };
-}
-
-function snapshotTab(tab) {
-  return {
-    tabId: tab.id,
-    windowId: tab.windowId,
-    groupId: tab.groupId === -1 ? undefined : tab.groupId,
-    url: tab.url,
-    title: tab.title,
-    favIconUrl: tab.favIconUrl,
-    active: Boolean(tab.active),
-    pinned: Boolean(tab.pinned),
-    audible: tab.audible,
-    discarded: tab.discarded,
-    index: tab.index
-  };
 }

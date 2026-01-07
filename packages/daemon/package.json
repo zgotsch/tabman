@@ -5,7 +5,6 @@
   "type": "module",
   "dependencies": {
     "@tabman/shared": "workspace:*",
-    "@anthropic-ai/sdk": "latest",
     "@modelcontextprotocol/sdk": "latest",
     "zod": "^4.0.0"
   }

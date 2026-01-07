@@ -150,6 +150,23 @@ export async function startMcpServer({
     }
   );
 
+  server.registerTool(
+    "tabs.ungroup",
+    {
+      description: "Ungroup tabs (Chrome tabs.ungroup)",
+      inputSchema: z.object({ tabIds: z.union([z.number(), z.array(z.number())]) }),
+      outputSchema: z.object({ result: z.unknown() })
+    },
+    async (params) => {
+      const tabIds = Array.isArray(params.tabIds) ? params.tabIds : [params.tabIds];
+      const result = await callHost("tabs.ungroup", { tabIds });
+      return {
+        content: [{ type: "text", text: JSON.stringify(result) }],
+        structuredContent: { result }
+      };
+    }
+  );
+
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: () => randomUUID(),
     enableJsonResponse: true

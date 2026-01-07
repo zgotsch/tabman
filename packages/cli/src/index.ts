@@ -1,25 +1,18 @@
-import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import readline from "node:readline";
+import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import {
   DaemonCliRequest,
   DaemonCliResponse,
   DaemonCliError,
   FrameParser,
-  Plan,
   resolveDaemonAddress,
-  writeFrame
+  writeFrame,
 } from "@tabman/shared";
 
-const DEFAULT_ORGANIZE_PROMPT =
-  "Organize my tabs by purpose and group related tabs together. Minimize tab moves unless they improve grouping.";
-const DEFAULT_CLEANUP_PROMPT =
-  "Organize by purpose, deduplicate exact-URL duplicates (skip pinned/active), and ungroup unmatched tabs.";
 const REQUEST_TIMEOUT_MS = 60000;
-const CHAT_LOG_PATH = path.join(os.homedir(), ".tabman", "chat.log");
 
 const pendingMap = new WeakMap<
   net.Socket,
@@ -69,39 +62,6 @@ switch (command) {
     printResult(result, options.json);
     break;
   }
-  case "list": {
-    const result = await sendCommand(daemon, "list", {
-      windowId: options.windowId
-    });
-    printResult(result, options.json);
-    break;
-  }
-  case "organize":
-  case "cleanup": {
-    const prompt = options.prompt ||
-      (command === "cleanup" ? DEFAULT_CLEANUP_PROMPT : DEFAULT_ORGANIZE_PROMPT);
-
-    const planResult = await sendCommand(daemon, command, { prompt });
-    const plan = planResult.plan as Plan;
-
-    if (options.dryRun) {
-      printResult({ plan }, options.json);
-      break;
-    }
-
-    const confirmed = options.yes || (await confirmPlan(plan));
-    if (!confirmed) {
-      console.error("Aborted.");
-      break;
-    }
-
-    const executed = await sendCommand(daemon, command, {
-      plan,
-      execute: true
-    });
-    printResult(executed, options.json);
-    break;
-  }
   case "dev": {
     if (!options.method) {
       console.error("Missing dev method. Use: tabman dev <method> [--params <json>]");
@@ -115,8 +75,9 @@ switch (command) {
     printResult(result, options.json);
     break;
   }
-  case "chat": {
-    await runChat(daemon, options);
+  case "doctor": {
+    const result = await sendCommand(daemon, "status", {});
+    printResult(result, options.json);
     break;
   }
   default:
@@ -126,56 +87,8 @@ switch (command) {
 
 process.exit(0);
 
-async function runChat(daemonSocket: net.Socket, opts: Options) {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout
-  });
-  rl.on("SIGINT", () => {
-    rl.close();
-    process.exit(0);
-  });
-
-  const history: Array<{ role: "user" | "assistant"; content: string }> = [];
-
-  const ask = async () => {
-    const line = await new Promise<string>((resolve) => {
-      rl.question("tabman> ", resolve);
-    });
-    const trimmed = line.trim();
-    if (!trimmed) {
-      return ask();
-    }
-    if (trimmed.toLowerCase() === "/exit") {
-      rl.close();
-      return;
-    }
-
-    history.push({ role: "user", content: trimmed });
-    const result = await sendCommand(daemonSocket, "chat", {
-      prompt: trimmed,
-      history
-    });
-    const response = result.response as { responseText: string; toolTrace?: string[] };
-    if (response?.toolTrace && response.toolTrace.length > 0) {
-      console.log(response.toolTrace.join("\n"));
-    }
-    if (response?.responseText) {
-      console.log(response.responseText);
-      history.push({ role: "assistant", content: response.responseText });
-    }
-    return ask();
-  };
-
-  await ask();
-}
-
 type Options = {
   json: boolean;
-  windowId?: number;
-  prompt?: string;
-  dryRun: boolean;
-  yes: boolean;
   method?: string;
   params?: string;
   extensionId?: string;
@@ -183,33 +96,13 @@ type Options = {
 
 function parseOptions(args: string[]): Options {
   const options: Options = {
-    json: false,
-    dryRun: false,
-    yes: false,
+    json: false
   };
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--json") {
       options.json = true;
-      continue;
-    }
-    if (arg === "--window") {
-      options.windowId = Number(args[i + 1]);
-      i += 1;
-      continue;
-    }
-    if (arg === "--prompt") {
-      options.prompt = args[i + 1];
-      i += 1;
-      continue;
-    }
-    if (arg === "--dry-run") {
-      options.dryRun = true;
-      continue;
-    }
-    if (arg === "--yes") {
-      options.yes = true;
       continue;
     }
     if (arg === "--params") {
@@ -257,9 +150,6 @@ async function connectToDaemon(): Promise<net.Socket> {
           resolver(message as DaemonCliResponse | DaemonCliError);
         }
         return;
-      }
-      if (envelope.type === "cli.event" && envelope.id) {
-        printEvent(message as { event: { type: string; name: string; payload: unknown } });
       }
     });
   });
@@ -327,50 +217,6 @@ function printResult(result: unknown, json: boolean) {
   console.log(result);
 }
 
-function printEvent(message: { event: { type: string; name: string; payload: unknown } }) {
-  const { type, name, payload } = message.event;
-  const label = type === "tool_call" ? "tool>" : "result>";
-  const payloadText = trimText(JSON.stringify(payload), 200);
-  const text = `${label} ${name} ${payloadText}`;
-  console.log(colorGray(text));
-  appendChatLog(text);
-}
-
-function trimText(value: string, max: number) {
-  if (value.length <= max) {
-    return value;
-  }
-  return value.slice(0, max - 1) + "…";
-}
-
-function colorGray(value: string) {
-  return `\u001b[90m${value}\u001b[0m`;
-}
-
-function appendChatLog(line: string) {
-  try {
-    fs.mkdirSync(path.dirname(CHAT_LOG_PATH), { recursive: true });
-    fs.appendFileSync(CHAT_LOG_PATH, `${line}\n`);
-  } catch {
-    // ignore logging failures
-  }
-}
-
-async function confirmPlan(plan: Plan, rl?: readline.Interface): Promise<boolean> {
-  console.log(JSON.stringify(plan, null, 2));
-  const ownsRl = !rl;
-  const activeRl = rl ?? readline.createInterface({
-    input: process.stdin,
-    output: process.stdout
-  });
-  const answer = await new Promise<string>((resolve) => {
-    activeRl.question("Execute this plan? (y/N) ", resolve);
-  });
-  if (ownsRl) {
-    activeRl.close();
-  }
-  return answer.trim().toLowerCase() === "y";
-}
 
 function printHelp() {
   console.log("tabman <command> [options]\n");
@@ -378,10 +224,7 @@ function printHelp() {
   console.log("  install-native-host --extension-id <id>");
   console.log("  ping");
   console.log("  status");
-  console.log("  list [--window <id>] [--json]");
-  console.log("  organize [--prompt <text>] [--dry-run] [--yes]");
-  console.log("  cleanup [--dry-run] [--yes]");
-  console.log("  chat");
+  console.log("  doctor");
   console.log("  dev <method> [--params <json>]");
 }
 

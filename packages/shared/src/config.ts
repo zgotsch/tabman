@@ -6,7 +6,6 @@ export type TabmanConfig = {
   daemonSocketPath?: string;
   daemonHost?: string;
   daemonPort?: number;
-  claudeApiKey?: string;
   mcpHost?: string;
   mcpPort?: number;
 };
@@ -59,17 +58,6 @@ export function resolveDaemonAddress(env = process.env): {
       ? portValue
       : DEFAULT_DAEMON_PORT;
   return { host, port };
-}
-
-export function resolveClaudeApiKey(env = process.env): string | undefined {
-  if (env.CLAUDE_API_KEY) {
-    return env.CLAUDE_API_KEY;
-  }
-  if (env.ANTHROPIC_API_KEY) {
-    return env.ANTHROPIC_API_KEY;
-  }
-  const config = loadConfig();
-  return config.claudeApiKey;
 }
 
 export function resolveMcpAddress(env = process.env): {
