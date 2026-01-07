@@ -153,3 +153,16 @@ Env vars override config values:
 - `TABMAN_DAEMON_PORT`
 - `TABMAN_MCP_HOST`
 - `TABMAN_MCP_PORT`
+
+---
+
+## 9. Auto-start (launchd)
+
+Use the LaunchAgent installer script:
+~~~bash
+bun scripts/install-daemon-agent.ts
+~~~
+
+Logs:
+- `~/.tabman/logs/daemon.out.log`
+- `~/.tabman/logs/daemon.err.log`

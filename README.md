@@ -32,3 +32,11 @@ TabMan is a macOS-only Chrome tab toolchain using a Native Messaging host, a lon
 - Override with `TABMAN_MCP_HOST` and `TABMAN_MCP_PORT`.
 - Tools mirror Chrome's native `chrome.tabs` API only (no v1 helpers).
 - Initial tools: `tabs.query`, `tabs.get`, `tabs.update`, `tabs.create`, `tabs.remove`, `tabs.move`, `tabs.group`, `tabs.ungroup`.
+
+## Auto-start the daemon (launchd)
+Run the installer script to create a LaunchAgent and start it:
+- `bun scripts/install-daemon-agent.ts`
+
+Logs:
+- `~/.tabman/logs/daemon.out.log`
+- `~/.tabman/logs/daemon.err.log`
