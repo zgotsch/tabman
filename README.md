@@ -40,3 +40,12 @@ Run the installer script to create a LaunchAgent and start it:
 Logs:
 - `~/.tabman/logs/daemon.out.log`
 - `~/.tabman/logs/daemon.err.log`
+
+## Tray icon (SwiftBar)
+SwiftBar can run a small script that shows daemon status in the menu bar.
+
+1. Install SwiftBar: https://swiftbar.app/
+2. Copy the plugin script into SwiftBar’s plugins folder:
+   - `cp scripts/swiftbar/tabman.5s.sh ~/Library/Application\\ Support/SwiftBar/Plugins/`
+
+The plugin refreshes every 5 seconds. Rename the file to change the interval.

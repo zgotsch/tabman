@@ -166,3 +166,15 @@ bun scripts/install-daemon-agent.ts
 Logs:
 - `~/.tabman/logs/daemon.out.log`
 - `~/.tabman/logs/daemon.err.log`
+
+---
+
+## 10. Tray icon (SwiftBar)
+
+SwiftBar can show daemon status in the menu bar using a local script.
+
+1. Install SwiftBar: https://swiftbar.app/
+2. Copy the plugin into the SwiftBar plugins folder:
+   - `cp scripts/swiftbar/tabman.5s.sh ~/Library/Application\\ Support/SwiftBar/Plugins/`
+
+Rename the file to adjust the refresh interval (e.g. `tabman.10s.sh`).
