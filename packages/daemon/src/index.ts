@@ -16,6 +16,7 @@ import {
 } from "@tabman/shared";
 import { fetchPlanFromClaude } from "./claude";
 import { runChatAgent } from "./agent";
+import { startMcpServer } from "./mcp";
 
 const { host, port } = resolveDaemonAddress();
 
@@ -88,6 +89,9 @@ const server = net.createServer((socket) => {
 
 server.listen({ host, port }, () => {
   console.error(`TabMan daemon listening on ${host}:${port}`);
+  startMcpServer({ callHost }).catch((error) => {
+    console.error(`Failed to start MCP server: ${String(error)}`);
+  });
 });
 
 async function handleCliRequest(socket: net.Socket, request: DaemonCliRequest) {

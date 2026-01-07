@@ -7,6 +7,8 @@ export type TabmanConfig = {
   daemonHost?: string;
   daemonPort?: number;
   claudeApiKey?: string;
+  mcpHost?: string;
+  mcpPort?: number;
 };
 
 export const DEFAULT_CONFIG_PATH = path.join(
@@ -23,6 +25,8 @@ export const DEFAULT_SOCKET_PATH = path.join(
 
 export const DEFAULT_DAEMON_HOST = "127.0.0.1";
 export const DEFAULT_DAEMON_PORT = 45871;
+export const DEFAULT_MCP_HOST = "127.0.0.1";
+export const DEFAULT_MCP_PORT = 45900;
 
 export function loadConfig(): TabmanConfig {
   try {
@@ -66,4 +70,20 @@ export function resolveClaudeApiKey(env = process.env): string | undefined {
   }
   const config = loadConfig();
   return config.claudeApiKey;
+}
+
+export function resolveMcpAddress(env = process.env): {
+  host: string;
+  port: number;
+} {
+  const config = loadConfig();
+  const host = env.TABMAN_MCP_HOST || config.mcpHost || DEFAULT_MCP_HOST;
+  const portValue = env.TABMAN_MCP_PORT || config.mcpPort;
+  const port =
+    typeof portValue === "string"
+      ? Number(portValue)
+      : typeof portValue === "number"
+      ? portValue
+      : DEFAULT_MCP_PORT;
+  return { host, port };
 }

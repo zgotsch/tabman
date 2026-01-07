@@ -49,3 +49,10 @@ Plans execute in a fixed order:
 ## Notes
 - The daemon listens on `127.0.0.1:45871` by default.
 - Override address with `TABMAN_DAEMON_HOST` and `TABMAN_DAEMON_PORT`.
+
+## MCP server (v2)
+- MCP HTTP server runs inside the daemon.
+- Default: `http://127.0.0.1:45900/`
+- Override with `TABMAN_MCP_HOST` and `TABMAN_MCP_PORT`.
+- Tools mirror Chrome's native `chrome.tabs` API only (no v1 helpers).
+- Initial tools: `tabs.query`, `tabs.get`, `tabs.update`, `tabs.create`, `tabs.remove`, `tabs.move`, `tabs.group`.

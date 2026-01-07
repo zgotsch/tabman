@@ -204,6 +204,8 @@ async function dispatch(method, params) {
       return listTabs(params);
     case "tabs.get":
       return getTab(params);
+    case "tabs.query":
+      return queryTabs(params);
     case "windows.list":
       return listWindows();
     case "groups.list":
@@ -212,12 +214,20 @@ async function dispatch(method, params) {
       return activateTab(params);
     case "tabs.open":
       return openTab(params);
+    case "tabs.create":
+      return createTab(params);
     case "tabs.close":
       return closeTabs(params);
+    case "tabs.remove":
+      return removeTabs(params);
     case "tabs.move":
       return moveTabs(params);
+    case "tabs.update":
+      return updateTab(params);
     case "tabs.pin":
       return pinTabs(params);
+    case "tabs.group":
+      return groupTabs(params);
     case "tabs.ungroup":
       return ungroupTabs(params);
     case "tabs.group.ensure":
@@ -245,12 +255,17 @@ async function listTabs(params) {
   return tabs.map(snapshotTab);
 }
 
+async function queryTabs(params) {
+  const tabs = await chrome.tabs.query(params || {});
+  return tabs;
+}
+
 async function getTab(params) {
   if (!params?.tabId) {
     throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabId required" };
   }
   const tab = await chrome.tabs.get(params.tabId);
-  return snapshotTab(tab);
+  return tab;
 }
 
 async function listWindows() {
@@ -302,6 +317,14 @@ async function openTab(params) {
   return snapshotTab(tab);
 }
 
+async function createTab(params) {
+  if (!params?.createProperties) {
+    throw { code: ERROR_CODES.INVALID_PARAMS, message: "createProperties required" };
+  }
+  const tab = await chrome.tabs.create(params.createProperties);
+  return tab;
+}
+
 async function closeTabs(params) {
   if (!params?.tabIds || params.tabIds.length === 0) {
     throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
@@ -310,18 +333,39 @@ async function closeTabs(params) {
   return { ok: true };
 }
 
+async function removeTabs(params) {
+  if (!params?.tabIds) {
+    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
+  }
+  const tabIds = Array.isArray(params.tabIds) ? params.tabIds : [params.tabIds];
+  await chrome.tabs.remove(tabIds);
+  return { ok: true };
+}
+
 async function moveTabs(params) {
   if (!params?.tabIds || params.tabIds.length === 0) {
     throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
   }
-  const moveParams = {
-    index: params.index ?? -1
-  };
+  const moveParams =
+    params.moveProperties ?? {
+      index: params.index ?? -1
+    };
   if (params.windowId !== undefined) {
     moveParams.windowId = params.windowId;
   }
   const moved = await chrome.tabs.move(params.tabIds, moveParams);
   return Array.isArray(moved) ? moved.map(snapshotTab) : snapshotTab(moved);
+}
+
+async function updateTab(params) {
+  if (!params?.tabId) {
+    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabId required" };
+  }
+  if (!params?.updateProperties) {
+    throw { code: ERROR_CODES.INVALID_PARAMS, message: "updateProperties required" };
+  }
+  const tab = await chrome.tabs.update(params.tabId, params.updateProperties);
+  return tab;
 }
 
 async function pinTabs(params) {
@@ -342,6 +386,19 @@ async function ungroupTabs(params) {
   }
   await chrome.tabs.ungroup(params.tabIds);
   return { ok: true };
+}
+
+async function groupTabs(params) {
+  if (!params?.tabIds) {
+    throw { code: ERROR_CODES.INVALID_PARAMS, message: "tabIds required" };
+  }
+  const tabIds = Array.isArray(params.tabIds) ? params.tabIds : [params.tabIds];
+  const groupId = await chrome.tabs.group({
+    tabIds,
+    groupId: params.groupId,
+    createProperties: params.createProperties
+  });
+  return { groupId };
 }
 
 async function ensureGroup(params) {
