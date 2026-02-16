@@ -2,10 +2,9 @@ import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { resolveMcpAddress } from "@tabman/shared";
-import { randomUUID } from "node:crypto";
 
 export async function startMcpServer({
-  callHost
+  callHost,
 }: {
   callHost: (method: string, params: unknown) => Promise<unknown>;
 }) {
@@ -13,7 +12,7 @@ export async function startMcpServer({
 
   const server = new McpServer({
     name: "tabman-mcp",
-    version: "0.1.0"
+    version: "0.1.0",
   });
 
   const passthroughObject = z.object({}).passthrough();
@@ -23,15 +22,15 @@ export async function startMcpServer({
     {
       description: "Query tabs (Chrome tabs.query)",
       inputSchema: passthroughObject,
-      outputSchema: z.object({ result: z.unknown() })
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
       const result = await callHost("tabs.query", params);
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
   server.registerTool(
@@ -39,15 +38,15 @@ export async function startMcpServer({
     {
       description: "Get a tab by ID (Chrome tabs.get)",
       inputSchema: z.object({ tabId: z.number() }),
-      outputSchema: z.object({ result: z.unknown() })
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
       const result = await callHost("tabs.get", params);
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
   server.registerTool(
@@ -56,17 +55,17 @@ export async function startMcpServer({
       description: "Update a tab (Chrome tabs.update)",
       inputSchema: z.object({
         tabId: z.number(),
-        updateProperties: passthroughObject
+        updateProperties: passthroughObject,
       }),
-      outputSchema: z.object({ result: z.unknown() })
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
       const result = await callHost("tabs.update", params);
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
   server.registerTool(
@@ -74,32 +73,36 @@ export async function startMcpServer({
     {
       description: "Create a tab (Chrome tabs.create)",
       inputSchema: z.object({ createProperties: passthroughObject }),
-      outputSchema: z.object({ result: z.unknown() })
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
       const result = await callHost("tabs.create", params);
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
   server.registerTool(
     "tabs.remove",
     {
       description: "Remove/close tabs (Chrome tabs.remove)",
-      inputSchema: z.object({ tabIds: z.union([z.number(), z.array(z.number())]) }),
-      outputSchema: z.object({ result: z.unknown() })
+      inputSchema: z.object({
+        tabIds: z.union([z.number(), z.array(z.number())]),
+      }),
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
-      const tabIds = Array.isArray(params.tabIds) ? params.tabIds : [params.tabIds];
+      const tabIds = Array.isArray(params.tabIds)
+        ? params.tabIds
+        : [params.tabIds];
       const result = await callHost("tabs.remove", { tabIds });
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
   server.registerTool(
@@ -108,21 +111,23 @@ export async function startMcpServer({
       description: "Move tabs (Chrome tabs.move)",
       inputSchema: z.object({
         tabIds: z.union([z.number(), z.array(z.number())]),
-        moveProperties: passthroughObject
+        moveProperties: passthroughObject,
       }),
-      outputSchema: z.object({ result: z.unknown() })
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
-      const tabIds = Array.isArray(params.tabIds) ? params.tabIds : [params.tabIds];
+      const tabIds = Array.isArray(params.tabIds)
+        ? params.tabIds
+        : [params.tabIds];
       const result = await callHost("tabs.move", {
         tabIds,
-        moveProperties: params.moveProperties
+        moveProperties: params.moveProperties,
       });
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
   server.registerTool(
@@ -132,51 +137,54 @@ export async function startMcpServer({
       inputSchema: z.object({
         tabIds: z.union([z.number(), z.array(z.number())]),
         groupId: z.number().optional(),
-        createProperties: passthroughObject.optional()
+        createProperties: passthroughObject.optional(),
       }),
-      outputSchema: z.object({ result: z.unknown() })
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
-      const tabIds = Array.isArray(params.tabIds) ? params.tabIds : [params.tabIds];
+      const tabIds = Array.isArray(params.tabIds)
+        ? params.tabIds
+        : [params.tabIds];
       const result = await callHost("tabs.group", {
         tabIds,
         groupId: params.groupId,
-        createProperties: params.createProperties
+        createProperties: params.createProperties,
       });
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
   server.registerTool(
     "tabs.ungroup",
     {
       description: "Ungroup tabs (Chrome tabs.ungroup)",
-      inputSchema: z.object({ tabIds: z.union([z.number(), z.array(z.number())]) }),
-      outputSchema: z.object({ result: z.unknown() })
+      inputSchema: z.object({
+        tabIds: z.union([z.number(), z.array(z.number())]),
+      }),
+      outputSchema: z.object({ result: z.unknown() }),
     },
     async (params) => {
-      const tabIds = Array.isArray(params.tabIds) ? params.tabIds : [params.tabIds];
+      const tabIds = Array.isArray(params.tabIds)
+        ? params.tabIds
+        : [params.tabIds];
       const result = await callHost("tabs.ungroup", { tabIds });
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
-        structuredContent: { result }
+        structuredContent: { result },
       };
-    }
+    },
   );
 
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: () => randomUUID(),
-    enableJsonResponse: true
-  });
+  const transport = new WebStandardStreamableHTTPServerTransport();
   await server.connect(transport);
 
   Bun.serve({
     hostname: host,
     port,
-    fetch: (request) => transport.handleRequest(request)
+    fetch: (request) => transport.handleRequest(request),
   });
 
   console.error(`MCP server listening on http://${host}:${port}/`);
