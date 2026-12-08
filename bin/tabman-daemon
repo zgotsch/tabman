@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "/Users/zgotsch/.bun/bin/bun" "/Users/zgotsch/projects/tabman/packages/daemon/src/index.ts"
